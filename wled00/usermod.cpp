@@ -14,6 +14,9 @@
 namespace {
   bool ipPushPending = false;
   unsigned long lastIpPushAttempt = 0;
+  int lastIpPushCode = 0;
+  unsigned long ipPushCount = 0;
+  String lastIpPushUrl = "";
   const uint16_t taskerPort = 8080;
   const char* taskerPath = "/esp_ip";
 }
@@ -21,7 +24,7 @@ namespace {
 //gets called once at boot. Do all initialization that doesn't depend on network here
 void userSetup()
 {
-
+  userVar0 = 0;
 }
 
 //gets called every time WiFi is (re-)connected. Initialize own network interfaces here
@@ -43,6 +46,7 @@ void userLoop()
   if (gw == IPAddress(0, 0, 0, 0) || localIp == IPAddress(0, 0, 0, 0)) return;
 
   String url = "http://" + gw.toString() + ":" + String(taskerPort) + taskerPath + "?ip=" + localIp.toString();
+  lastIpPushUrl = url;
 
   HTTPClient http;
   http.begin(url);
@@ -50,7 +54,13 @@ void userLoop()
   int httpCode = http.GET();
   http.end();
 
+  lastIpPushCode = httpCode;
+  if (httpCode > 0) {
+    userVar0 = (uint16_t)httpCode;
+  }
+
   if (httpCode > 0 && httpCode < 400) {
     ipPushPending = false;
+    ipPushCount++;
   }
 }
