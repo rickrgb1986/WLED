@@ -1,23 +1,44 @@
 name: Build ESP32 PushIP
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
-  build:
+  build-esp32:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Verify usermod.cpp and u0 indicator
+        run: |
+          test -f wled00/usermod.cpp || (echo "wled00/usermod.cpp ontbreekt" && exit 1)
+          grep -q "userVar0" wled00/usermod.cpp || (echo "userVar0 (u0) ontbreekt in wled00/usermod.cpp" && exit 1)
+          grep -q "/esp_ip" wled00/usermod.cpp || (echo "/esp_ip push ontbreekt in wled00/usermod.cpp" && exit 1)
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
+
       - name: Install PlatformIO
         run: pip install -U platformio
-      - name: Build ESP32 binary
+
+      - name: Build esp32dev
         run: pio run -e esp32dev
-      - name: Upload firmware
+
+      - name: Verify firmware output
+        run: |
+          test -f .pio/build/esp32dev/firmware.bin
+          ls -lh .pio/build/esp32dev/firmware.bin
+
+      - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
         with:
-          name: wled-esp32-push-ip
+          name: wled-esp32dev-push-ip
           path: .pio/build/esp32dev/firmware.bin
